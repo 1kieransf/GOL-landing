@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GameOfLife AI — Coming Soon</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0a;
+  --card: #1e1e1e;
+  --border: rgba(0,255,238,0.15);
+  --cyan: #00ffee;
+  --cyan-dim: rgba(0,255,238,0.08);
+  --cyan-glow: 0 0 20px rgba(0,255,238,0.3);
+  --text: #ffffff;
+  --muted: rgba(255,255,255,0.5);
+  --dimmer: rgba(255,255,255,0.25);
+  --danger: #ff4757;
+  --font: 'Poppins', sans-serif;
+}
+* { margin:0; padding:0; box-sizing:border-box; font-family: var(--font); }
+body {
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* GRID BG */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,255,238,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,255,238,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* NAV */
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 40px;
+  background: rgba(10,10,10,0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(0,255,238,0.08);
+}
+.nav-logo { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
+.nav-logo span { color: var(--cyan); text-shadow: 0 0 12px var(--cyan); }
+.nav-badge {
+  font-size: 11px; font-weight: 600;
+  color: var(--cyan);
+  background: var(--cyan-dim);
+  border: 1px solid rgba(0,255,238,0.2);
+  padding: 4px 14px;
+  border-radius: 20px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* HERO */
+.hero {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 120px 24px 80px;
+}
+
+.hero-eyebrow {
+  font-size: 11px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--cyan);
+  margin-bottom: 20px;
+  opacity: 0.7;
+}
+
+.hero-title {
+  font-size: clamp(42px, 8vw, 80px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -2px;
+  margin-bottom: 24px;
+}
+.hero-title span {
+  color: var(--cyan);
+  text-shadow: 0 0 40px rgba(0,255,238,0.5);
+}
+
+.hero-sub {
+  font-size: clamp(15px, 2.5vw, 19px);
+  color: var(--muted);
+  max-width: 520px;
+  line-height: 1.7;
+  font-weight: 300;
+  margin-bottom: 48px;
+}
+
+/* PHONE MOCKUP — hero */
+.hero-phone-wrap {
+  position: relative;
+  margin-bottom: 60px;
+}
+
+.hero-phone-glow {
+  position: absolute;
+  inset: -60px;
+  background: radial-gradient(ellipse at center, rgba(0,255,238,0.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.device-hero {
+  width: 260px;
+  height: 560px;
+  background: #131313;
+  border-radius: 40px;
+  border: 1.5px solid rgba(0,255,238,0.25);
+  box-shadow:
+    0 0 0 5px #0f0f0f,
+    0 0 0 6px rgba(0,255,238,0.1),
+    0 40px 80px rgba(0,0,0,0.8);
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  animation: float 4s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.d-notch {
+  position: absolute; top: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 80px; height: 20px;
+  background: #000;
+  border-radius: 0 0 14px 14px;
+  z-index: 10;
+}
+
+.d-status {
+  display: flex; justify-content: space-between;
+  padding: 10px 18px 4px;
+  font-size: 9px; font-weight: 700;
+  color: var(--text);
+}
+
+.d-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 16px 10px;
+  border-bottom: 1px solid rgba(0,255,238,0.08);
+  font-size: 13px; font-weight: 800;
+}
+.d-header span { color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
+
+.d-content { flex:1; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+
+.d-greeting-sub { font-size: 9px; color: var(--muted); }
+.d-greeting-main { font-size: 14px; font-weight: 700; }
+.d-greeting-main span { color: var(--cyan); }
+
+.d-xp {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(0,255,238,0.1);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.d-xp-top { display: flex; justify-content: space-between; font-size: 8px; color: var(--muted); margin-bottom: 6px; }
+.d-xp-badge { color: var(--cyan); background: var(--cyan-dim); border: 1px solid rgba(0,255,238,0.2); padding: 1px 8px; border-radius: 10px; font-weight: 700; }
+.d-bar-bg { height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; }
+.d-bar-fill { height: 100%; width: 34%; background: linear-gradient(90deg, var(--cyan), rgba(0,255,238,0.5)); border-radius: 2px; animation: xpPulse 2s ease-in-out infinite; }
+@keyframes xpPulse { 0%,100%{opacity:1}50%{opacity:0.6} }
+
+.d-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.d-stat {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(0,255,238,0.07);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.d-stat-name { font-size: 8px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+.d-stat-val { font-size: 11px; font-weight: 700; }
+.d-stat-bar-bg { height: 3px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 5px; overflow: hidden; }
+.d-stat-bar { height: 100%; border-radius: 2px; }
+
+.d-todo {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(0,255,238,0.07);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.d-todo-item { display: flex; align-items: center; gap: 8px; font-size: 9px; }
+.d-check {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(0,255,238,0.3);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 7px; flex-shrink: 0;
+}
+.d-check.done { background: var(--cyan); border-color: var(--cyan); color: #000; }
+.d-todo-text { color: var(--text); }
+.d-todo-text.done { color: var(--muted); text-decoration: line-through; }
+.d-xp-tag { font-size: 8px; color: var(--cyan); background: var(--cyan-dim); padding: 1px 5px; border-radius: 6px; margin-left: auto; flex-shrink: 0; }
+
+.d-nav {
+  display: flex; justify-content: space-around;
+  padding: 8px 0 12px;
+  border-top: 1px solid rgba(0,255,238,0.08);
+  background: rgba(10,10,10,0.98);
+}
+.d-nav-item { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 7px; color: var(--dimmer); }
+.d-nav-item.active { color: var(--cyan); }
+.d-nav-icon { font-size: 14px; }
+
+/* CTA BUTTONS */
+.cta-group { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+
+.btn-discord {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--cyan);
+  color: #000;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 16px 40px;
+  border-radius: 14px;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 0 30px rgba(0,255,238,0.35), 0 0 60px rgba(0,255,238,0.1);
+  transition: all 0.2s;
+  letter-spacing: -0.2px;
+}
+.btn-discord:hover {
+  box-shadow: 0 0 45px rgba(0,255,238,0.55), 0 0 80px rgba(0,255,238,0.2);
+  transform: translateY(-2px);
+}
+.btn-discord svg { width: 22px; height: 22px; flex-shrink: 0; }
+
+.cta-sub { font-size: 12px; color: var(--dimmer); letter-spacing: 0.3px; }
+
+/* SOCIAL PROOF */
+.proof-bar {
+  position: relative; z-index: 1;
+  display: flex;
+  justify-content: center;
+  gap: 48px;
+  padding: 32px 24px;
+  border-top: 1px solid rgba(0,255,238,0.06);
+  border-bottom: 1px solid rgba(0,255,238,0.06);
+  background: rgba(0,255,238,0.02);
+  flex-wrap: wrap;
+}
+.proof-item { text-align: center; }
+.proof-num { font-size: 28px; font-weight: 800; color: var(--cyan); text-shadow: 0 0 20px rgba(0,255,238,0.4); }
+.proof-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; margin-top: 4px; }
+
+/* FEATURES */
+.features {
+  position: relative; z-index: 1;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 80px 24px;
+}
+.section-eyebrow {
+  font-size: 11px; letter-spacing: 4px; text-transform: uppercase;
+  color: var(--cyan); opacity: 0.6; margin-bottom: 12px; text-align: center;
+}
+.section-title {
+  font-size: clamp(28px, 5vw, 42px); font-weight: 800;
+  letter-spacing: -1px; text-align: center; margin-bottom: 48px;
+}
+.section-title span { color: var(--cyan); text-shadow: 0 0 20px rgba(0,255,238,0.4); }
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.feat-card {
+  background: var(--card);
+  border: 1px solid rgba(0,255,238,0.08);
+  border-radius: 16px;
+  padding: 24px;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.feat-card:hover { border-color: rgba(0,255,238,0.25); transform: translateY(-3px); }
+
+.feat-icon { font-size: 28px; margin-bottom: 14px; }
+.feat-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+.feat-desc { font-size: 13px; color: var(--muted); line-height: 1.65; font-weight: 300; }
+
+/* COMING SOON SECTION */
+.coming-soon {
+  position: relative; z-index: 1;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 0 24px 80px;
+  text-align: center;
+}
+
+.cs-card {
+  background: rgba(0,255,238,0.03);
+  border: 1px solid rgba(0,255,238,0.15);
+  border-radius: 20px;
+  padding: 40px 32px;
+}
+.cs-title { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+.cs-sub { font-size: 14px; color: var(--muted); margin-bottom: 28px; font-weight: 300; line-height: 1.65; }
+
+.cs-features { display: flex; flex-direction: column; gap: 10px; text-align: left; margin-bottom: 32px; }
+.cs-feat {
+  display: flex; align-items: center; gap: 12px;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid rgba(0,255,238,0.08);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 13px;
+}
+.cs-feat-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); flex-shrink: 0; }
+.cs-feat-text { color: var(--muted); }
+.cs-feat-text strong { color: var(--text); }
+
+.btn-discord-2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--cyan);
+  color: #000;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 14px 36px;
+  border-radius: 12px;
+  text-decoration: none;
+  box-shadow: 0 0 25px rgba(0,255,238,0.3);
+  transition: all 0.2s;
+}
+.btn-discord-2:hover { box-shadow: 0 0 40px rgba(0,255,238,0.5); transform: translateY(-2px); }
+.btn-discord-2 svg { width: 20px; height: 20px; flex-shrink: 0; }
+
+/* FOOTER */
+footer {
+  position: relative; z-index: 1;
+  text-align: center;
+  padding: 32px 24px;
+  border-top: 1px solid rgba(0,255,238,0.06);
+  font-size: 12px;
+  color: var(--dimmer);
+}
+footer span { color: var(--cyan); }
+
+@media (max-width: 600px) {
+  nav { padding: 14px 20px; }
+  .proof-bar { gap: 24px; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">GameOfLife <span>AI</span></div>
+  <div class="nav-badge">Coming Soon</div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-eyebrow">Your Life is the Game</div>
+  <h1 class="hero-title">Level Up.<br><span>For Real.</span></h1>
+  <p class="hero-sub">The AI-powered productivity app that turns your daily habits into XP. Track your stats. Complete missions. Become the main character.</p>
+
+  <!-- PHONE MOCKUP -->
+  <div class="hero-phone-wrap">
+    <div class="hero-phone-glow"></div>
+    <div class="device-hero">
+      <div class="d-notch"></div>
+      <div class="d-status">
+        <span>9:41</span>
+        <span>⚡87%</span>
+      </div>
+      <div class="d-header">
+        GameOfLife <span>AI</span>
+        <div style="width:24px;height:24px;border-radius:50%;background:var(--cyan-dim);border:1.5px solid var(--cyan);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--cyan);">K</div>
+      </div>
+      <div class="d-content">
+        <div>
+          <div class="d-greeting-sub">Good morning, Kieran</div>
+          <div class="d-greeting-main">Stay <span>Free</span> 🔱</div>
+        </div>
+        <div class="d-xp">
+          <div class="d-xp-top"><span>Aura / XP: 34</span><span class="d-xp-badge">Level 1</span></div>
+          <div class="d-bar-bg"><div class="d-bar-fill"></div></div>
+        </div>
+        <div class="d-stats">
+          <div class="d-stat">
+            <div class="d-stat-name">Charisma</div>
+            <div class="d-stat-val">72<span style="font-size:9px;color:var(--muted)">/100</span></div>
+            <div class="d-stat-bar-bg"><div class="d-stat-bar" style="width:72%;background:linear-gradient(90deg,var(--cyan),rgba(0,255,238,0.5))"></div></div>
+          </div>
+          <div class="d-stat">
+            <div class="d-stat-name">Health</div>
+            <div class="d-stat-val">80<span style="font-size:9px;color:var(--muted)">/100</span></div>
+            <div class="d-stat-bar-bg"><div class="d-stat-bar" style="width:80%;background:linear-gradient(90deg,#34d399,rgba(52,211,153,0.5))"></div></div>
+          </div>
+          <div class="d-stat">
+            <div class="d-stat-name">Smarts</div>
+            <div class="d-stat-val">55<span style="font-size:9px;color:var(--muted)">/100</span></div>
+            <div class="d-stat-bar-bg"><div class="d-stat-bar" style="width:55%;background:linear-gradient(90deg,#a78bfa,rgba(167,139,250,0.5))"></div></div>
+          </div>
+          <div class="d-stat">
+            <div class="d-stat-name">Money</div>
+            <div class="d-stat-val">28<span style="font-size:9px;color:var(--muted)">/100</span></div>
+            <div class="d-stat-bar-bg"><div class="d-stat-bar" style="width:28%;background:linear-gradient(90deg,#fbbf24,rgba(251,191,36,0.5))"></div></div>
+          </div>
+        </div>
+        <div class="d-todo">
+          <div class="d-todo-item">
+            <div class="d-check done">✓</div>
+            <div class="d-todo-text done">Morning sunlight</div>
+            <div class="d-xp-tag">+3 XP</div>
+          </div>
+          <div class="d-todo-item">
+            <div class="d-check done">✓</div>
+            <div class="d-todo-text done">100 push ups</div>
+            <div class="d-xp-tag">+5 XP</div>
+          </div>
+          <div class="d-todo-item">
+            <div class="d-check"></div>
+            <div class="d-todo-text">Film TikTok video</div>
+            <div class="d-xp-tag">+5 XP</div>
+          </div>
+        </div>
+      </div>
+      <div class="d-nav">
+        <div class="d-nav-item active"><div class="d-nav-icon">🏠</div>Home</div>
+        <div class="d-nav-item"><div class="d-nav-icon">🤖</div>AI</div>
+        <div class="d-nav-item"><div class="d-nav-icon">⚔️</div>Mission</div>
+        <div class="d-nav-item"><div class="d-nav-icon">💰</div>Pricing</div>
+        <div class="d-nav-item"><div class="d-nav-icon">👤</div>Profile</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CTA -->
+  <div class="cta-group">
+    <a class="btn-discord" href="https://discord.com/channels/1505482615145107536/1505482616302866454" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057.1 18.08.114 18.1.135 18.114a19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03z"/></svg>
+      Join the Community
+    </a>
+    <div class="cta-sub">Free to join — voice calls, accountability, early access</div>
+  </div>
+</section>
+
+<!-- SOCIAL PROOF BAR -->
+<div class="proof-bar">
+  <div class="proof-item">
+    <div class="proof-num">247</div>
+    <div class="proof-label">Waitlist Members</div>
+  </div>
+  <div class="proof-item">
+    <div class="proof-num">4</div>
+    <div class="proof-label">Core Stats Tracked</div>
+  </div>
+  <div class="proof-item">
+    <div class="proof-num">∞</div>
+    <div class="proof-label">XP to Earn</div>
+  </div>
+  <div class="proof-item">
+    <div class="proof-num">Q3</div>
+    <div class="proof-label">App Launch Target</div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="features">
+  <div class="section-eyebrow">What You Get</div>
+  <h2 class="section-title">Life is already a <span>game.</span><br>Start playing it right.</h2>
+  <div class="features-grid">
+    <div class="feat-card">
+      <div class="feat-icon">⚔️</div>
+      <div class="feat-title">Daily Missions</div>
+      <div class="feat-desc">Tasks tied to your real-life stats. Complete them. Earn XP. Watch your character grow day by day.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">📊</div>
+      <div class="feat-title">4 Core Stats</div>
+      <div class="feat-desc">Charisma. Smarts. Health. Money. Track all four in real time and know exactly where to focus your energy.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🤖</div>
+      <div class="feat-title">AI Coach</div>
+      <div class="feat-desc">Trained on the Stay Free framework. Responds to your real struggles with direct actions. No generic advice.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🔱</div>
+      <div class="feat-title">XP + Level System</div>
+      <div class="feat-desc">Every task earns XP. Level up your character. The grind becomes a game — and the game is your life.</div>
+    </div>
+  </div>
+</section>
+
+<!-- COMING SOON -->
+<section class="coming-soon">
+  <div class="cs-card">
+    <div class="cs-title">More coming in the full app 🔱</div>
+    <div class="cs-sub">Join the Discord now to get early access, vote on features, and be part of the brotherhood building this from day one.</div>
+    <div class="cs-features">
+      <div class="cs-feat">
+        <div class="cs-feat-dot"></div>
+        <div class="cs-feat-text"><strong>SR Streak Tracker</strong> — Track semen retention day by day. Compound your confidence.</div>
+      </div>
+      <div class="cs-feat">
+        <div class="cs-feat-dot"></div>
+        <div class="cs-feat-text"><strong>Social Confidence Simulator</strong> — Practice talking to people with AI. Build the skill before the real thing.</div>
+      </div>
+      <div class="cs-feat">
+        <div class="cs-feat-dot"></div>
+        <div class="cs-feat-text"><strong>Brotherhood Discord</strong> — Integrated community. Iron sharpens iron. Daily accountability.</div>
+      </div>
+    </div>
+    <a class="btn-discord-2" href="https://discord.com/channels/1505482615145107536/1505482616302866454" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057.1 18.08.114 18.1.135 18.114a19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03z"/></svg>
+      Join the Community
+    </a>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div style="margin-bottom:8px;">GameOfLife <span>AI</span> — kieransf</div>
+  <div>© 2025 · App launching Q3 · Built different 🔱</div>
+</footer>
+
+</body>
+</html>
